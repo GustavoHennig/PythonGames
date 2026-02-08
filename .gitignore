@@ -19,11 +19,11 @@ ENV/
 highscores.txt
 
 # IDE
-.vscode/
 .idea/
 *.swp
 *.swo
 .claude/
+.vscode/*settings.local.json
 
 # OS
 .DS_Store

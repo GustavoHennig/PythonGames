@@ -1,0 +1,37 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Python: Main (venv)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "console": "integratedTerminal",
+            "python": "${workspaceFolder}/venv/Scripts/python.exe"
+        },
+        {
+            "name": "Python: Race (venv)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/race.py",
+            "console": "integratedTerminal",
+            "python": "${workspaceFolder}/venv/Scripts/python.exe"
+        },
+        {
+            "name": "Python: Tetravex (venv)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/tetravex.py",
+            "console": "integratedTerminal",
+            "python": "${workspaceFolder}/venv/Scripts/python.exe"
+        },
+        {
+            "name": "Python: Snake (venv)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/snake.py",
+            "console": "integratedTerminal",
+            "python": "${workspaceFolder}/venv/Scripts/python.exe"
+        }
+    ]
+}
