@@ -2,6 +2,7 @@ import pygame
 import sys
 from tetravex import TetravexGame
 from race import RaceGame
+from snake import SnakeGame, SnakeGameV2
 
 # Initialize Pygame
 pygame.init()
@@ -23,7 +24,9 @@ font = pygame.font.SysFont(None, 55)
 # Define games list and corresponding module names
 games = [
     {"name": "Race", "module": RaceGame},
-    {"name": "Tetravex", "module": TetravexGame}
+    {"name": "Tetravex", "module": TetravexGame},
+    {"name": "Snake", "module": SnakeGame},
+    {"name": "Snake V2", "module": SnakeGameV2}
 ]
 
 # Function to display game menu
