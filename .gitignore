@@ -23,6 +23,7 @@ highscores.txt
 .idea/
 *.swp
 *.swo
+.claude/
 
 # OS
 .DS_Store
