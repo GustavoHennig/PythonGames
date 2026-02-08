@@ -1,1 +1,29 @@
+# Python
 __pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv/
+
+# Game assets (images)
+*.png
+*.jpg
+*.jpeg
+*.gif
+
+# Game data
+highscores.txt
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
