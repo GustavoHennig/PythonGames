@@ -123,6 +123,10 @@ No menu principal, use **↑ / ↓** para escolher o jogo e **Enter** para inici
 
 ```text
 PythonGames/
+├── assets/
+│   └── race/
+│       ├── enemy_car.png
+│       └── player_car.png
 ├── main.py            # Launcher/menu principal
 ├── race.py            # Jogo de corrida
 ├── tetravex.py        # Jogo Tetravex

@@ -444,8 +444,8 @@ class RaceGame:
                 return
 
     def main(self):
-        self.player_image = self.create_car_image("car3-removebg-preview.png", expected_width=62, fallback_color=(66, 178, 255))
-        self.enemy_image = self.create_car_image("car1-224x455.png", expected_width=58, fallback_color=(255, 110, 94))
+        self.player_image = self.create_car_image(os.path.join("assets", "race", "player_car.png"), expected_width=62, fallback_color=(66, 178, 255))
+        self.enemy_image = self.create_car_image(os.path.join("assets", "race", "enemy_car.png"), expected_width=58, fallback_color=(255, 110, 94))
         self.game_loop()
 
 if __name__ == "__main__":

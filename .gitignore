@@ -9,12 +9,6 @@ env/
 ENV/
 .venv/
 
-# Game assets (images)
-*.png
-*.jpg
-*.jpeg
-*.gif
-
 # Game data
 highscores.txt
 
