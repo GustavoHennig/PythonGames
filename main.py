@@ -3,6 +3,7 @@ import sys
 from tetravex import TetravexGame
 from race import RaceGame
 from snake import SnakeGame
+from campo_minado import CampoMinadoGame
 
 # Define screen size and colors
 screen_width, screen_height = 800, 600
@@ -19,7 +20,8 @@ font = None
 games = [
     {"name": "Race", "module": RaceGame},
     {"name": "Tetravex", "module": TetravexGame},
-    {"name": "Snake", "module": SnakeGame}
+    {"name": "Snake", "module": SnakeGame},
+    {"name": "Campo Minado", "module": CampoMinadoGame}
 ]
 
 
