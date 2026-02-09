@@ -49,7 +49,12 @@ class RaceGame:
         self.enemy_mask = None
         self.player_rect = pygame.Rect(0, 0, 50, 90)
         self.player_pos_x = 0.0
-        self.player_speed = 360
+        self.player_pos_y = 0.0
+        self.player_speed_x = 360
+        self.player_speed_y = 340
+        self.player_side_padding = 8
+        self.player_bottom_margin = 22
+        self.player_top_limit = 98
         self.collision_alpha_threshold = 180
 
         self.enemy_list = []
@@ -121,9 +126,10 @@ class RaceGame:
         self.enemy_list = []
 
         self.player_rect = pygame.Rect(0, 0, self.player_image.get_width(), self.player_image.get_height())
-        self.player_rect.y = self.SCREEN_HEIGHT - self.player_rect.height - 22
+        self.player_rect.y = self.SCREEN_HEIGHT - self.player_rect.height - self.player_bottom_margin
         self.player_rect.x = self.lane_to_x(1, self.player_rect.width)
         self.player_pos_x = float(self.player_rect.x)
+        self.player_pos_y = float(self.player_rect.y)
 
     def create_enemy(self):
         car_w = self.enemy_image.get_width()
@@ -254,7 +260,7 @@ class RaceGame:
         speed_kmh = int(72 + (self.enemy_speed - self.base_enemy_speed) * 0.24)
         speed_surf = self.medium_font.render(f"Velocidade {speed_kmh} km/h", True, self.ACCENT)
         level_surf = self.medium_font.render(f"Nivel {self.level}", True, self.WHITE)
-        help_surf = self.small_font.render("Mover: <- ->   Pausar: P   Sair: ESC", True, (220, 230, 240))
+        help_surf = self.small_font.render("Mover: Setas/WASD   Pausar: P   Sair: ESC", True, (220, 230, 240))
 
         self.screen.blit(score_surf, (22, 16))
         self.screen.blit(level_surf, (22, 49))
@@ -278,17 +284,36 @@ class RaceGame:
 
     def update_player(self, delta_time):
         keys = pygame.key.get_pressed()
-        direction = 0
-        if keys[pygame.K_LEFT]:
-            direction -= 1
-        if keys[pygame.K_RIGHT]:
-            direction += 1
+        direction_x = 0
+        direction_y = 0
 
-        self.player_pos_x += direction * self.player_speed * delta_time
-        min_x = self.road_left + 8
-        max_x = self.road_right - self.player_rect.width - 8
+        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+            direction_x -= 1
+        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+            direction_x += 1
+        if keys[pygame.K_UP] or keys[pygame.K_w]:
+            direction_y -= 1
+        if keys[pygame.K_DOWN] or keys[pygame.K_s]:
+            direction_y += 1
+
+        # Normaliza a diagonal para não mover mais rápido em 2 eixos.
+        if direction_x != 0 and direction_y != 0:
+            diagonal_factor = 0.70710678118
+        else:
+            diagonal_factor = 1.0
+
+        self.player_pos_x += direction_x * self.player_speed_x * diagonal_factor * delta_time
+        self.player_pos_y += direction_y * self.player_speed_y * diagonal_factor * delta_time
+
+        min_x = self.road_left + self.player_side_padding
+        max_x = self.road_right - self.player_rect.width - self.player_side_padding
+        min_y = self.player_top_limit
+        max_y = self.SCREEN_HEIGHT - self.player_rect.height - self.player_bottom_margin
+
         self.player_pos_x = max(min_x, min(max_x, self.player_pos_x))
+        self.player_pos_y = max(min_y, min(max_y, self.player_pos_y))
         self.player_rect.x = int(self.player_pos_x)
+        self.player_rect.y = int(self.player_pos_y)
 
     def has_precise_collision(self, enemy_rect):
         if not self.player_rect.colliderect(enemy_rect):

@@ -94,7 +94,7 @@ No menu principal, use **↑ / ↓** para escolher o jogo e **Enter** para inici
 - **Esc**: sair
 
 ### Race
-- **← / →**: mover carro
+- **← / → / ↑ / ↓** (ou **WASD**): mover carro
 - **P**: pausar/retomar
 - **Esc**: voltar ao menu
 - **Tela de game over**: digitar nome, **Enter** confirma
