@@ -7,8 +7,10 @@ Coleção de jogos em Python com interface gráfica usando `pygame`.
 ### Race (Highway Rush)
 Jogo de corrida 2D com progressão de dificuldade e ranking local.
 - Desvie dos carros inimigos para pontuar.
+- Sistema de vida com dano contínuo por contato.
+- Caixas de cura aparecem ocasionalmente na pista.
 - A velocidade e o ritmo de spawn aumentam com o nível.
-- Após colisão, você pode salvar seu nome no ranking.
+- Ao zerar a vida, você pode salvar seu nome no ranking.
 - Ranking persistido em `highscores.txt`.
 
 ### Tetravex Pro
@@ -95,6 +97,7 @@ No menu principal, use **↑ / ↓** para escolher o jogo e **Enter** para inici
 
 ### Race
 - **← / → / ↑ / ↓** (ou **WASD**): mover carro
+- **Colete caixas vermelhas com cruz branca**: recuperar vida
 - **P**: pausar/retomar
 - **Esc**: voltar ao menu
 - **Tela de game over**: digitar nome, **Enter** confirma

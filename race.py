@@ -62,10 +62,24 @@ class RaceGame:
         self.enemy_speed = self.base_enemy_speed
         self.enemy_spawn_interval = 1000
         self.create_enemy_event = pygame.USEREVENT + 1
+        self.create_health_pickup_event = pygame.USEREVENT + 2
 
         self.score = 0.0
         self.level = 1
         self.road_scroll = 0.0
+        self.max_health = 100
+        self.health = float(self.max_health)
+        self.collision_damage_interval_ms = 100
+        self.collision_damage_per_tick = 4
+        self.collision_damage_accumulator_ms = 0.0
+
+        self.health_pickup_spawn_interval = 4200
+        self.health_pickup_spawn_chance = 0.26
+        self.health_pickup_heal_amount = 22
+        self.max_health_pickups_on_screen = 2
+        self.health_pickups = []
+        self.health_pickup_image = self.create_health_pickup_image(34)
+        self.health_pickup_mask = pygame.mask.from_surface(self.health_pickup_image, 50)
 
         self.high_scores_file = "highscores.txt"
         self.base_path = os.path.dirname(os.path.abspath(__file__))
@@ -97,6 +111,31 @@ class RaceGame:
         pygame.draw.rect(image, (240, 245, 150), (expected_width - light_w - 5, 4, light_w, 8), border_radius=2)
         return image
 
+    def create_health_pickup_image(self, size):
+        image = pygame.Surface((size, size), pygame.SRCALPHA)
+        outer = pygame.Rect(0, 0, size, size)
+        inner = outer.inflate(-6, -6)
+        cross_thickness = max(4, size // 6)
+
+        pygame.draw.rect(image, (220, 58, 68), outer, border_radius=8)
+        pygame.draw.rect(image, (250, 230, 230), outer, width=2, border_radius=8)
+        pygame.draw.rect(image, (186, 36, 52), inner, border_radius=6)
+
+        cx, cy = size // 2, size // 2
+        pygame.draw.rect(
+            image,
+            (245, 245, 245),
+            (cx - cross_thickness // 2, 8, cross_thickness, size - 16),
+            border_radius=3,
+        )
+        pygame.draw.rect(
+            image,
+            (245, 245, 245),
+            (8, cy - cross_thickness // 2, size - 16, cross_thickness),
+            border_radius=3,
+        )
+        return image
+
     def create_car_image(self, filename, expected_width=56, fallback_color=(48, 170, 255)):
         filepath = os.path.join(self.base_path, filename)
         try:
@@ -123,7 +162,10 @@ class RaceGame:
         self.road_scroll = 0.0
         self.enemy_speed = self.base_enemy_speed
         self.enemy_spawn_interval = 1000
+        self.health = float(self.max_health)
+        self.collision_damage_accumulator_ms = 0.0
         self.enemy_list = []
+        self.health_pickups = []
 
         self.player_rect = pygame.Rect(0, 0, self.player_image.get_width(), self.player_image.get_height())
         self.player_rect.y = self.SCREEN_HEIGHT - self.player_rect.height - self.player_bottom_margin
@@ -157,6 +199,36 @@ class RaceGame:
                 }
             )
             break
+
+    def create_health_pickup(self):
+        if len(self.health_pickups) >= self.max_health_pickups_on_screen:
+            return
+
+        pickup_w = self.health_pickup_image.get_width()
+        pickup_h = self.health_pickup_image.get_height()
+        lanes = list(range(self.LANE_COUNT))
+        random.shuffle(lanes)
+
+        for lane in lanes:
+            blocked = any(
+                pickup["lane"] == lane and pickup["rect"].y < int(pickup_h * 2.3)
+                for pickup in self.health_pickups
+            )
+            if blocked:
+                continue
+
+            pickup_x = self.lane_to_x(lane, pickup_w)
+            pickup_y = -pickup_h - random.randint(20, 120)
+            pickup_rect = pygame.Rect(pickup_x, pickup_y, pickup_w, pickup_h)
+            self.health_pickups.append(
+                {
+                    "rect": pickup_rect,
+                    "y": float(pickup_y),
+                    "lane": lane,
+                    "speed_factor": random.uniform(0.94, 1.08),
+                }
+            )
+            return
 
     def increase_difficulty(self):
         self.level = 1 + int(self.score // 28)
@@ -260,12 +332,33 @@ class RaceGame:
         speed_kmh = int(72 + (self.enemy_speed - self.base_enemy_speed) * 0.24)
         speed_surf = self.medium_font.render(f"Velocidade {speed_kmh} km/h", True, self.ACCENT)
         level_surf = self.medium_font.render(f"Nivel {self.level}", True, self.WHITE)
-        help_surf = self.small_font.render("Mover: Setas/WASD   Pausar: P   Sair: ESC", True, (220, 230, 240))
+        help_surf = self.small_font.render("Mover: Setas/WASD   P: pause   ESC: sair", True, (220, 230, 240))
 
         self.screen.blit(score_surf, (22, 16))
         self.screen.blit(level_surf, (22, 49))
         self.screen.blit(speed_surf, (self.SCREEN_WIDTH - speed_surf.get_width() - 24, 20))
         self.screen.blit(help_surf, (self.SCREEN_WIDTH - help_surf.get_width() - 24, 51))
+
+        health_ratio = max(0.0, min(1.0, self.health / self.max_health))
+        bar_x = 132
+        bar_y = 22
+        bar_w = 128
+        bar_h = 17
+        pygame.draw.rect(self.screen, (31, 42, 60), (bar_x, bar_y, bar_w, bar_h), border_radius=6)
+
+        fill_w = int(bar_w * health_ratio)
+        if fill_w > 0:
+            if health_ratio > 0.55:
+                bar_color = (77, 210, 109)
+            elif health_ratio > 0.28:
+                bar_color = (241, 201, 80)
+            else:
+                bar_color = (235, 89, 89)
+            pygame.draw.rect(self.screen, bar_color, (bar_x, bar_y, fill_w, bar_h), border_radius=6)
+        pygame.draw.rect(self.screen, (150, 170, 205), (bar_x, bar_y, bar_w, bar_h), width=2, border_radius=6)
+
+        health_text = self.small_font.render(f"VIDA {int(self.health):03d}", True, self.WHITE)
+        self.screen.blit(health_text, (bar_x + 24, bar_y + bar_h + 4))
 
         if paused:
             overlay = pygame.Surface((self.SCREEN_WIDTH, self.SCREEN_HEIGHT), pygame.SRCALPHA)
@@ -327,7 +420,33 @@ class RaceGame:
         )
         return self.player_mask.overlap(self.enemy_mask, offset) is not None
 
+    def has_health_pickup_collision(self, pickup_rect):
+        if not self.player_rect.colliderect(pickup_rect):
+            return False
+        if self.player_mask is None or self.health_pickup_mask is None:
+            return True
+
+        offset = (
+            pickup_rect.x - self.player_rect.x,
+            pickup_rect.y - self.player_rect.y,
+        )
+        return self.player_mask.overlap(self.health_pickup_mask, offset) is not None
+
+    def apply_collision_damage(self, touching_enemy, delta_time):
+        if not touching_enemy:
+            self.collision_damage_accumulator_ms = 0.0
+            return False
+
+        self.collision_damage_accumulator_ms += delta_time * 1000.0
+        while self.collision_damage_accumulator_ms >= self.collision_damage_interval_ms:
+            self.collision_damage_accumulator_ms -= self.collision_damage_interval_ms
+            self.health = max(0.0, self.health - self.collision_damage_per_tick)
+
+        return self.health <= 0
+
     def update_enemies(self, delta_time):
+        touching_enemy = False
+
         for enemy in self.enemy_list[:]:
             enemy["y"] += self.enemy_speed * enemy["speed_factor"] * delta_time
             enemy["rect"].y = int(enemy["y"])
@@ -338,8 +457,29 @@ class RaceGame:
                 continue
 
             if self.has_precise_collision(enemy["rect"]):
-                return True
-        return False
+                touching_enemy = True
+        return self.apply_collision_damage(touching_enemy, delta_time)
+
+    def update_health_pickups(self, delta_time):
+        pickup_base_speed = self.enemy_speed * 0.58 + 70
+
+        for pickup in self.health_pickups[:]:
+            pickup["y"] += pickup_base_speed * pickup["speed_factor"] * delta_time
+            pickup["rect"].y = int(pickup["y"])
+
+            if pickup["rect"].top > self.SCREEN_HEIGHT:
+                self.health_pickups.remove(pickup)
+                continue
+
+            if self.has_health_pickup_collision(pickup["rect"]):
+                self.health = min(self.max_health, self.health + self.health_pickup_heal_amount)
+                self.health_pickups.remove(pickup)
+
+    def draw_health_pickup(self, rect):
+        shadow = pygame.Surface((rect.width + 10, rect.height // 2 + 8), pygame.SRCALPHA)
+        pygame.draw.ellipse(shadow, (0, 0, 0, 110), shadow.get_rect())
+        self.screen.blit(shadow, (rect.x - 5, rect.bottom - 10))
+        self.screen.blit(self.health_pickup_image, rect.topleft)
 
     def get_player_name(self, final_score):
         name = ""
@@ -431,6 +571,7 @@ class RaceGame:
 
     def run_round(self):
         pygame.time.set_timer(self.create_enemy_event, self.enemy_spawn_interval)
+        pygame.time.set_timer(self.create_health_pickup_event, self.health_pickup_spawn_interval)
         paused = False
 
         while True:
@@ -439,30 +580,39 @@ class RaceGame:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     pygame.time.set_timer(self.create_enemy_event, 0)
+                    pygame.time.set_timer(self.create_health_pickup_event, 0)
                     return "exit"
 
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
                         pygame.time.set_timer(self.create_enemy_event, 0)
+                        pygame.time.set_timer(self.create_health_pickup_event, 0)
                         return "exit"
                     if event.key == pygame.K_p:
                         paused = not paused
 
                 if event.type == self.create_enemy_event and not paused:
                     self.create_enemy()
+                if event.type == self.create_health_pickup_event and not paused:
+                    if random.random() < self.health_pickup_spawn_chance:
+                        self.create_health_pickup()
 
             if not paused:
                 self.update_player(delta_time)
                 self.road_scroll += self.enemy_speed * delta_time * 0.8 + 80 * delta_time
                 self.score += 3.6 * delta_time
                 self.increase_difficulty()
+                self.update_health_pickups(delta_time)
                 if self.update_enemies(delta_time):
                     pygame.time.set_timer(self.create_enemy_event, 0)
+                    pygame.time.set_timer(self.create_health_pickup_event, 0)
                     return "crash"
 
             self.draw_track()
             for enemy in self.enemy_list:
                 self.draw_shadowed_car(self.enemy_image, enemy["rect"])
+            for pickup in self.health_pickups:
+                self.draw_health_pickup(pickup["rect"])
             self.draw_shadowed_car(self.player_image, self.player_rect)
             self.draw_hud(paused=paused)
             pygame.display.flip()
