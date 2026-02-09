@@ -45,9 +45,12 @@ class RaceGame:
 
         self.player_image = None
         self.enemy_image = None
+        self.player_mask = None
+        self.enemy_mask = None
         self.player_rect = pygame.Rect(0, 0, 50, 90)
         self.player_pos_x = 0.0
         self.player_speed = 360
+        self.collision_alpha_threshold = 180
 
         self.enemy_list = []
         self.base_enemy_speed = 235
@@ -287,6 +290,18 @@ class RaceGame:
         self.player_pos_x = max(min_x, min(max_x, self.player_pos_x))
         self.player_rect.x = int(self.player_pos_x)
 
+    def has_precise_collision(self, enemy_rect):
+        if not self.player_rect.colliderect(enemy_rect):
+            return False
+        if self.player_mask is None or self.enemy_mask is None:
+            return True
+
+        offset = (
+            enemy_rect.x - self.player_rect.x,
+            enemy_rect.y - self.player_rect.y,
+        )
+        return self.player_mask.overlap(self.enemy_mask, offset) is not None
+
     def update_enemies(self, delta_time):
         for enemy in self.enemy_list[:]:
             enemy["y"] += self.enemy_speed * enemy["speed_factor"] * delta_time
@@ -297,7 +312,7 @@ class RaceGame:
                 self.score += 1.4
                 continue
 
-            if self.player_rect.colliderect(enemy["rect"]):
+            if self.has_precise_collision(enemy["rect"]):
                 return True
         return False
 
@@ -446,6 +461,8 @@ class RaceGame:
     def main(self):
         self.player_image = self.create_car_image(os.path.join("assets", "race", "player_car.png"), expected_width=62, fallback_color=(66, 178, 255))
         self.enemy_image = self.create_car_image(os.path.join("assets", "race", "enemy_car.png"), expected_width=58, fallback_color=(255, 110, 94))
+        self.player_mask = pygame.mask.from_surface(self.player_image, self.collision_alpha_threshold)
+        self.enemy_mask = pygame.mask.from_surface(self.enemy_image, self.collision_alpha_threshold)
         self.game_loop()
 
 if __name__ == "__main__":
