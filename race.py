@@ -1,199 +1,451 @@
-import pygame
-import random
-import sys
 import os
+import random
+
+import pygame
+
 
 class RaceGame:
     def __init__(self):
-        # Initialize Pygame
         pygame.init()
 
-        # Screen dimensions
-        self.SCREEN_WIDTH = 400
-        self.SCREEN_HEIGHT = 600
+        self.SCREEN_WIDTH = 480
+        self.SCREEN_HEIGHT = 720
+        self.FPS = 60
+        self.LANE_COUNT = 3
 
-        # Colors (RGB)
-        self.WHITE = (255, 255, 255)
-        self.GRAY = (119, 119, 119)
-        self.BLACK = (0, 0, 0)
+        self.WHITE = (245, 245, 245)
+        self.BLACK = (18, 18, 18)
+        self.GRASS_DARK = (37, 110, 48)
+        self.GRASS_LIGHT = (44, 138, 60)
+        self.ASPHALT = (58, 58, 63)
+        self.ASPHALT_SHADE = (52, 52, 57)
+        self.LANE_MARK = (240, 240, 240)
+        self.RUMBLE_RED = (200, 42, 42)
+        self.RUMBLE_WHITE = (240, 240, 240)
+        self.PANEL_BG = (12, 18, 28)
+        self.PANEL_BORDER = (66, 132, 226)
+        self.ACCENT = (92, 180, 255)
+        self.WARNING = (255, 123, 102)
 
-        # Set up the display
         self.screen = pygame.display.set_mode((self.SCREEN_WIDTH, self.SCREEN_HEIGHT))
-        pygame.display.set_caption("2D Race Game")
-
-        # Clock to control the frame rate
+        pygame.display.set_caption("Highway Rush")
         self.clock = pygame.time.Clock()
 
-        # Load images (loaded in the main)
+        self.title_font = pygame.font.SysFont("segoeui", 58, bold=True)
+        self.hud_font = pygame.font.SysFont("segoeui", 30, bold=True)
+        self.medium_font = pygame.font.SysFont("segoeui", 25)
+        self.small_font = pygame.font.SysFont("segoeui", 18)
+        self.rank_font = pygame.font.SysFont("consolas", 24, bold=True)
+
+        self.road_margin = 62
+        self.road_left = self.road_margin
+        self.road_right = self.SCREEN_WIDTH - self.road_margin
+        self.road_width = self.road_right - self.road_left
+        self.lane_width = self.road_width / self.LANE_COUNT
+
         self.player_image = None
         self.enemy_image = None
+        self.player_rect = pygame.Rect(0, 0, 50, 90)
+        self.player_pos_x = 0.0
+        self.player_speed = 360
 
-        # Font for displaying score and text
-        self.font = pygame.font.SysFont(None, 36)
-
-        # Player properties
-        self.player_x = self.SCREEN_WIDTH // 2 - 25
-        self.player_y = self.SCREEN_HEIGHT - 120
-        self.player_speed = 5
-
-        # Enemy properties
-        self.enemy_speed = 5
         self.enemy_list = []
+        self.base_enemy_speed = 235
+        self.enemy_speed = self.base_enemy_speed
+        self.enemy_spawn_interval = 1000
+        self.create_enemy_event = pygame.USEREVENT + 1
 
-        # Score
-        self.score = 0
+        self.score = 0.0
+        self.level = 1
+        self.road_scroll = 0.0
 
-        # High Scores
-        self.high_scores_file = 'highscores.txt'
+        self.high_scores_file = "highscores.txt"
+        self.base_path = os.path.dirname(os.path.abspath(__file__))
+        self.background_surface = self.build_background()
 
-    def create_enemy(self):
-        enemy_x = random.randint(0, self.SCREEN_WIDTH - 50)
-        enemy_y = -100
-        self.enemy_list.append([enemy_x, enemy_y])
+    def build_background(self):
+        background = pygame.Surface((self.SCREEN_WIDTH, self.SCREEN_HEIGHT))
+        for y in range(self.SCREEN_HEIGHT):
+            blend = y / self.SCREEN_HEIGHT
+            r = int(16 + (26 - 16) * blend)
+            g = int(34 + (46 - 34) * blend)
+            b = int(54 + (68 - 54) * blend)
+            pygame.draw.line(background, (r, g, b), (0, y), (self.SCREEN_WIDTH, y))
+        return background
 
-    def increase_difficulty(self, score):
-        if score % 10 == 0 and score != 0:
-            self.enemy_speed += 1
+    def create_placeholder_car(self, expected_width, body_color):
+        expected_height = int(expected_width * 1.85)
+        image = pygame.Surface((expected_width, expected_height), pygame.SRCALPHA)
 
-    def create_car_image(self, filepath, expected_width=50):
-        player_image = pygame.image.load(filepath)
-        player_image = self.rescale_car(player_image, expected_width)
-        return player_image
+        body_rect = pygame.Rect(0, 0, expected_width, expected_height)
+        pygame.draw.rect(image, body_color, body_rect, border_radius=12)
+        pygame.draw.rect(image, (25, 25, 30), body_rect, 3, border_radius=12)
 
-    def rescale_car(self, image, expected_width=50):
-        original_width, original_height = image.get_size()
-        aspect_ratio = original_height / original_width
-        new_height = int(expected_width * aspect_ratio)
-        image = pygame.transform.scale(image, (expected_width, new_height))
+        glass_rect = pygame.Rect(expected_width // 5, expected_height // 5, expected_width * 3 // 5, expected_height // 4)
+        pygame.draw.rect(image, (150, 210, 240), glass_rect, border_radius=6)
+
+        light_w = max(6, expected_width // 7)
+        pygame.draw.rect(image, (240, 245, 150), (5, 4, light_w, 8), border_radius=2)
+        pygame.draw.rect(image, (240, 245, 150), (expected_width - light_w - 5, 4, light_w, 8), border_radius=2)
         return image
 
-    def display_text(self, text, size, color, x, y):
-        font = pygame.font.SysFont(None, size)
-        text_surface = font.render(text, True, color)
-        self.screen.blit(text_surface, (x, y))
+    def create_car_image(self, filename, expected_width=56, fallback_color=(48, 170, 255)):
+        filepath = os.path.join(self.base_path, filename)
+        try:
+            image = pygame.image.load(filepath).convert_alpha()
+            return self.rescale_car(image, expected_width)
+        except Exception:
+            return self.create_placeholder_car(expected_width, fallback_color)
 
-    def get_player_name(self):
-        name = ""
-        active = True
-        while active:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    return
-                if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_ESCAPE:
-                        return
-                    if event.key == pygame.K_RETURN:
-                        active = False
-                        return name
-                    elif event.key == pygame.K_BACKSPACE:
-                        name = name[:-1]
-                    else:
-                        if len(name) < 10:
-                            name += event.unicode
+    def rescale_car(self, image, expected_width=56):
+        original_width, original_height = image.get_size()
+        if original_width == 0:
+            return self.create_placeholder_car(expected_width, (48, 170, 255))
+        aspect_ratio = original_height / original_width
+        new_height = int(expected_width * aspect_ratio)
+        return pygame.transform.smoothscale(image, (expected_width, new_height))
 
-            self.screen.fill(self.GRAY)
-            self.display_text("Game Over!", 48, self.WHITE, self.SCREEN_WIDTH // 2 - 100, self.SCREEN_HEIGHT // 2 - 100)
-            self.display_text("Enter Your Name:", 36, self.WHITE, self.SCREEN_WIDTH // 2 - 120, self.SCREEN_HEIGHT // 2 - 20)
-            self.display_text(name, 36, self.WHITE, self.SCREEN_WIDTH // 2 - 100, self.SCREEN_HEIGHT // 2 + 20)
-            pygame.display.flip()
-            self.clock.tick(60)
-        return name
+    def lane_to_x(self, lane_index, car_width):
+        lane_left = self.road_left + lane_index * self.lane_width
+        return int(lane_left + (self.lane_width - car_width) / 2)
+
+    def reset_round(self):
+        self.score = 0.0
+        self.level = 1
+        self.road_scroll = 0.0
+        self.enemy_speed = self.base_enemy_speed
+        self.enemy_spawn_interval = 1000
+        self.enemy_list = []
+
+        self.player_rect = pygame.Rect(0, 0, self.player_image.get_width(), self.player_image.get_height())
+        self.player_rect.y = self.SCREEN_HEIGHT - self.player_rect.height - 22
+        self.player_rect.x = self.lane_to_x(1, self.player_rect.width)
+        self.player_pos_x = float(self.player_rect.x)
+
+    def create_enemy(self):
+        car_w = self.enemy_image.get_width()
+        car_h = self.enemy_image.get_height()
+        lanes = list(range(self.LANE_COUNT))
+        random.shuffle(lanes)
+
+        for lane in lanes:
+            blocked = any(
+                enemy["lane"] == lane and enemy["rect"].y < int(car_h * 1.8)
+                for enemy in self.enemy_list
+            )
+            if blocked:
+                continue
+
+            enemy_x = self.lane_to_x(lane, car_w)
+            enemy_y = -car_h - random.randint(20, 180)
+            enemy_rect = pygame.Rect(enemy_x, enemy_y, car_w, car_h)
+            self.enemy_list.append(
+                {
+                    "rect": enemy_rect,
+                    "y": float(enemy_y),
+                    "lane": lane,
+                    "speed_factor": random.uniform(0.92, 1.2),
+                }
+            )
+            break
+
+    def increase_difficulty(self):
+        self.level = 1 + int(self.score // 28)
+        self.enemy_speed = self.base_enemy_speed + (self.level - 1) * 26
+
+        new_interval = max(360, 1000 - (self.level - 1) * 55)
+        if new_interval != self.enemy_spawn_interval:
+            self.enemy_spawn_interval = new_interval
+            pygame.time.set_timer(self.create_enemy_event, self.enemy_spawn_interval)
 
     def load_high_scores(self):
         high_scores = []
-        if os.path.exists(self.high_scores_file):
-            with open(self.high_scores_file, 'r') as file:
-                for line in file:
-                    name, score = line.strip().split(',')
-                    high_scores.append((name, int(score)))
-        return high_scores
+        filepath = os.path.join(self.base_path, self.high_scores_file)
+        if not os.path.exists(filepath):
+            return high_scores
+
+        with open(filepath, "r", encoding="utf-8") as file:
+            for line in file:
+                line = line.strip()
+                if not line or "," not in line:
+                    continue
+                name, raw_score = line.rsplit(",", 1)
+                name = name.strip() or "Piloto"
+                try:
+                    high_scores.append((name[:12], int(raw_score)))
+                except ValueError:
+                    continue
+        high_scores.sort(key=lambda item: item[1], reverse=True)
+        return high_scores[:10]
 
     def save_high_scores(self, high_scores):
-        with open(self.high_scores_file, 'w') as file:
-            for name, score in high_scores:
-                file.write(f"{name},{score}\n")
+        filepath = os.path.join(self.base_path, self.high_scores_file)
+        with open(filepath, "w", encoding="utf-8", newline="\n") as file:
+            for name, score in high_scores[:10]:
+                clean_name = name.replace(",", " ").strip() or "Piloto"
+                file.write(f"{clean_name[:12]},{int(score)}\n")
 
     def update_high_scores(self, name, score):
+        clean_name = (name or "Piloto").replace(",", " ").strip()[:12]
+        if not clean_name:
+            clean_name = "Piloto"
+
         high_scores = self.load_high_scores()
-        high_scores.append((name, score))
-        high_scores.sort(key=lambda x: x[1], reverse=True)
-        high_scores = high_scores[:10]  # Keep only top 10 scores
+        high_scores.append((clean_name, int(score)))
+        high_scores.sort(key=lambda item: item[1], reverse=True)
+        high_scores = high_scores[:10]
         self.save_high_scores(high_scores)
         return high_scores
 
-    def display_high_scores(self, high_scores):
-        self.screen.fill(self.GRAY)
-        self.display_text("High Scores", 48, self.WHITE, self.SCREEN_WIDTH // 2 - 100, 50)
-        y_offset = 120
-        for idx, (name, score) in enumerate(high_scores):
-            self.display_text(f"{idx + 1}. {name} - {score}", 36, self.WHITE, self.SCREEN_WIDTH // 2 - 150, y_offset)
-            y_offset += 40
-        self.display_text("Press Enter to Play Again or Esc to Exit", 24, self.WHITE, self.SCREEN_WIDTH // 2 - 180, self.SCREEN_HEIGHT - 100)
-        pygame.display.flip()
+    def draw_track(self):
+        self.screen.blit(self.background_surface, (0, 0))
 
-        waiting = True
-        while waiting:
+        left_grass_rect = pygame.Rect(0, 0, self.road_left, self.SCREEN_HEIGHT)
+        right_grass_rect = pygame.Rect(self.road_right, 0, self.SCREEN_WIDTH - self.road_right, self.SCREEN_HEIGHT)
+        pygame.draw.rect(self.screen, self.GRASS_DARK, left_grass_rect)
+        pygame.draw.rect(self.screen, self.GRASS_DARK, right_grass_rect)
+
+        stripe_offset = int(self.road_scroll * 0.65) % 40
+        for y in range(-40, self.SCREEN_HEIGHT + 40, 40):
+            y_pos = y + stripe_offset
+            pygame.draw.rect(self.screen, self.GRASS_LIGHT, (0, y_pos, self.road_left, 20))
+            pygame.draw.rect(
+                self.screen,
+                self.GRASS_LIGHT,
+                (self.road_right, y_pos, self.SCREEN_WIDTH - self.road_right, 20),
+            )
+
+        road_rect = pygame.Rect(self.road_left, 0, self.road_width, self.SCREEN_HEIGHT)
+        pygame.draw.rect(self.screen, self.ASPHALT, road_rect)
+        pygame.draw.rect(self.screen, self.ASPHALT_SHADE, road_rect, 3)
+
+        rumble_offset = int(self.road_scroll) % 56
+        for y in range(-56, self.SCREEN_HEIGHT + 56, 56):
+            y_pos = y + rumble_offset
+            color = self.RUMBLE_RED if (y // 56) % 2 == 0 else self.RUMBLE_WHITE
+            pygame.draw.rect(self.screen, color, (self.road_left - 10, y_pos, 10, 32))
+            pygame.draw.rect(self.screen, color, (self.road_right, y_pos, 10, 32))
+
+        dash_height = 44
+        dash_period = 84
+        lane_offset = int(self.road_scroll * 1.25) % dash_period
+        for lane_mark in range(1, self.LANE_COUNT):
+            x = int(self.road_left + lane_mark * self.lane_width - 4)
+            for y in range(-dash_period, self.SCREEN_HEIGHT + dash_period, dash_period):
+                y_pos = y + lane_offset
+                pygame.draw.rect(self.screen, self.LANE_MARK, (x, y_pos, 8, dash_height), border_radius=3)
+
+    def draw_shadowed_car(self, image, rect):
+        shadow = pygame.Surface((rect.width + 12, max(10, rect.height // 3 + 8)), pygame.SRCALPHA)
+        pygame.draw.ellipse(shadow, (0, 0, 0, 110), shadow.get_rect())
+        self.screen.blit(shadow, (rect.x - 6, rect.bottom - 14))
+        self.screen.blit(image, rect.topleft)
+
+    def draw_hud(self, paused=False):
+        panel = pygame.Surface((self.SCREEN_WIDTH - 20, 84), pygame.SRCALPHA)
+        panel.fill((*self.PANEL_BG, 210))
+        pygame.draw.rect(panel, (*self.PANEL_BORDER, 235), panel.get_rect(), 2, border_radius=12)
+        self.screen.blit(panel, (10, 10))
+
+        score_surf = self.hud_font.render(f"Score {int(self.score):04d}", True, self.WHITE)
+        speed_kmh = int(72 + (self.enemy_speed - self.base_enemy_speed) * 0.24)
+        speed_surf = self.medium_font.render(f"Velocidade {speed_kmh} km/h", True, self.ACCENT)
+        level_surf = self.medium_font.render(f"Nivel {self.level}", True, self.WHITE)
+        help_surf = self.small_font.render("Mover: <- ->   Pausar: P   Sair: ESC", True, (220, 230, 240))
+
+        self.screen.blit(score_surf, (22, 16))
+        self.screen.blit(level_surf, (22, 49))
+        self.screen.blit(speed_surf, (self.SCREEN_WIDTH - speed_surf.get_width() - 24, 20))
+        self.screen.blit(help_surf, (self.SCREEN_WIDTH - help_surf.get_width() - 24, 51))
+
+        if paused:
+            overlay = pygame.Surface((self.SCREEN_WIDTH, self.SCREEN_HEIGHT), pygame.SRCALPHA)
+            overlay.fill((0, 0, 0, 120))
+            self.screen.blit(overlay, (0, 0))
+            pause_text = self.title_font.render("PAUSADO", True, self.WHITE)
+            self.screen.blit(
+                pause_text,
+                (self.SCREEN_WIDTH // 2 - pause_text.get_width() // 2, self.SCREEN_HEIGHT // 2 - 42),
+            )
+
+    def draw_centered(self, text, font, color, y):
+        text_surface = font.render(text, True, color)
+        x = self.SCREEN_WIDTH // 2 - text_surface.get_width() // 2
+        self.screen.blit(text_surface, (x, y))
+
+    def update_player(self, delta_time):
+        keys = pygame.key.get_pressed()
+        direction = 0
+        if keys[pygame.K_LEFT]:
+            direction -= 1
+        if keys[pygame.K_RIGHT]:
+            direction += 1
+
+        self.player_pos_x += direction * self.player_speed * delta_time
+        min_x = self.road_left + 8
+        max_x = self.road_right - self.player_rect.width - 8
+        self.player_pos_x = max(min_x, min(max_x, self.player_pos_x))
+        self.player_rect.x = int(self.player_pos_x)
+
+    def update_enemies(self, delta_time):
+        for enemy in self.enemy_list[:]:
+            enemy["y"] += self.enemy_speed * enemy["speed_factor"] * delta_time
+            enemy["rect"].y = int(enemy["y"])
+
+            if enemy["rect"].top > self.SCREEN_HEIGHT:
+                self.enemy_list.remove(enemy)
+                self.score += 1.4
+                continue
+
+            if self.player_rect.colliderect(enemy["rect"]):
+                return True
+        return False
+
+    def get_player_name(self, final_score):
+        name = ""
+        active = True
+        blink = 0.0
+
+        while active:
+            delta_time = self.clock.tick(self.FPS) / 1000.0
+            blink += delta_time
+
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
-                    return
-                if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_RETURN:
-                        waiting = False
-                        self.game_loop()
-                    elif event.key == pygame.K_ESCAPE:
-                        return
-
-    def draw_players_car(self):
-        self.screen.blit(self.player_image, (self.player_x, self.player_y))
-
-    def game_loop(self):
-        self.score = 0
-        self.enemy_speed = 5
-        self.enemy_list = []
-        self.player_x = self.SCREEN_WIDTH // 2 - 25
-        create_enemy_event = pygame.USEREVENT + 1
-        pygame.time.set_timer(create_enemy_event, 1000)
-        running = True
-        while running:
-            self.screen.fill(self.GRAY)
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    return
+                    return None
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
-                        return
-                if event.type == create_enemy_event:
-                    self.create_enemy()
-            keys = pygame.key.get_pressed()
-            if keys[pygame.K_LEFT] and self.player_x > 0:
-                self.player_x -= self.player_speed
-            if keys[pygame.K_RIGHT] and self.player_x < self.SCREEN_WIDTH - 50:
-                self.player_x += self.player_speed
-            self.draw_players_car()
-            for enemy in self.enemy_list[:]:
-                enemy[1] += self.enemy_speed
-                self.screen.blit(self.enemy_image, (enemy[0], enemy[1]))
-                if enemy[1] > self.SCREEN_HEIGHT:
-                    self.enemy_list.remove(enemy)
-                    self.score += 1
-                    self.increase_difficulty(self.score)
-                if (self.player_x < enemy[0] + 50 and
-                        self.player_x + 50 > enemy[0] and
-                        self.player_y < enemy[1] + 100 and
-                        self.player_y + 100 > enemy[1]):
-                    name = self.get_player_name()
-                    high_scores = self.update_high_scores(name, int(self.score))
-                    self.display_high_scores(high_scores)
-                    return
-            self.score += 0.05
-            score_text = self.font.render(f"Score: {int(self.score)}", True, self.WHITE)
-            self.screen.blit(score_text, (self.SCREEN_WIDTH - 150, 10))
+                        return None
+                    if event.key == pygame.K_RETURN:
+                        return name.strip() or "Piloto"
+                    if event.key == pygame.K_BACKSPACE:
+                        name = name[:-1]
+                    elif event.unicode.isprintable() and len(name) < 12:
+                        name += event.unicode
+
+            self.screen.fill((24, 28, 38))
+            panel_rect = pygame.Rect(34, 150, self.SCREEN_WIDTH - 68, 360)
+            pygame.draw.rect(self.screen, (14, 20, 30), panel_rect, border_radius=14)
+            pygame.draw.rect(self.screen, self.WARNING, panel_rect, 2, border_radius=14)
+
+            self.draw_centered("GAME OVER", self.title_font, self.WARNING, 185)
+            self.draw_centered(f"Pontuacao final: {final_score}", self.medium_font, self.WHITE, 280)
+            self.draw_centered("Digite seu nome", self.medium_font, self.WHITE, 335)
+
+            input_rect = pygame.Rect(90, 380, self.SCREEN_WIDTH - 180, 52)
+            pygame.draw.rect(self.screen, (32, 42, 60), input_rect, border_radius=8)
+            pygame.draw.rect(self.screen, self.ACCENT, input_rect, 2, border_radius=8)
+
+            cursor = "|" if blink % 1.0 < 0.5 else ""
+            input_text = self.hud_font.render(f"{name}{cursor}", True, self.WHITE)
+            self.screen.blit(input_text, (input_rect.x + 12, input_rect.y + 10))
+
+            self.draw_centered("Enter confirma    Esc sai", self.small_font, (200, 210, 220), 455)
             pygame.display.flip()
-            self.clock.tick(60)
+
+        return name.strip() or "Piloto"
+
+    def display_high_scores(self, high_scores, final_score, player_name):
+        while True:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    return False
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_RETURN:
+                        return True
+                    if event.key == pygame.K_ESCAPE:
+                        return False
+
+            self.screen.fill((18, 23, 34))
+            title_panel = pygame.Rect(24, 32, self.SCREEN_WIDTH - 48, 88)
+            pygame.draw.rect(self.screen, (12, 18, 28), title_panel, border_radius=12)
+            pygame.draw.rect(self.screen, self.PANEL_BORDER, title_panel, 2, border_radius=12)
+
+            self.draw_centered("RANKING", self.title_font, self.WHITE, 45)
+            self.draw_centered(f"{player_name}: {final_score} pontos", self.medium_font, self.ACCENT, 120)
+
+            table_rect = pygame.Rect(48, 170, self.SCREEN_WIDTH - 96, 400)
+            pygame.draw.rect(self.screen, (15, 20, 32), table_rect, border_radius=12)
+            pygame.draw.rect(self.screen, (68, 86, 120), table_rect, 2, border_radius=12)
+
+            y = 196
+            for index in range(10):
+                if index < len(high_scores):
+                    name, score = high_scores[index]
+                    row_color = self.WHITE
+                    if name == player_name and score == final_score:
+                        row_color = (255, 220, 130)
+                    row_text = f"{index + 1:>2}. {name:<12} {score:>5}"
+                else:
+                    row_color = (120, 130, 145)
+                    row_text = f"{index + 1:>2}. {'-':<12} {'-':>5}"
+
+                rank_surface = self.rank_font.render(row_text, True, row_color)
+                self.screen.blit(rank_surface, (65, y))
+                y += 36
+
+            self.draw_centered("Enter jogar novamente", self.medium_font, self.WHITE, 600)
+            self.draw_centered("Esc voltar ao menu", self.medium_font, (180, 190, 208), 634)
+            pygame.display.flip()
+            self.clock.tick(self.FPS)
+
+    def run_round(self):
+        pygame.time.set_timer(self.create_enemy_event, self.enemy_spawn_interval)
+        paused = False
+
+        while True:
+            delta_time = self.clock.tick(self.FPS) / 1000.0
+
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    pygame.time.set_timer(self.create_enemy_event, 0)
+                    return "exit"
+
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        pygame.time.set_timer(self.create_enemy_event, 0)
+                        return "exit"
+                    if event.key == pygame.K_p:
+                        paused = not paused
+
+                if event.type == self.create_enemy_event and not paused:
+                    self.create_enemy()
+
+            if not paused:
+                self.update_player(delta_time)
+                self.road_scroll += self.enemy_speed * delta_time * 0.8 + 80 * delta_time
+                self.score += 3.6 * delta_time
+                self.increase_difficulty()
+                if self.update_enemies(delta_time):
+                    pygame.time.set_timer(self.create_enemy_event, 0)
+                    return "crash"
+
+            self.draw_track()
+            for enemy in self.enemy_list:
+                self.draw_shadowed_car(self.enemy_image, enemy["rect"])
+            self.draw_shadowed_car(self.player_image, self.player_rect)
+            self.draw_hud(paused=paused)
+            pygame.display.flip()
+
+    def game_loop(self):
+        while True:
+            self.reset_round()
+            round_result = self.run_round()
+            if round_result == "exit":
+                return
+
+            final_score = int(self.score)
+            name = self.get_player_name(final_score)
+            if name is None:
+                return
+
+            high_scores = self.update_high_scores(name, final_score)
+            if not self.display_high_scores(high_scores, final_score, name):
+                return
 
     def main(self):
-        self.player_image = self.create_car_image("car3-removebg-preview.png")
-        self.enemy_image = self.create_car_image("car1-224x455.png")
+        self.player_image = self.create_car_image("car3-removebg-preview.png", expected_width=62, fallback_color=(66, 178, 255))
+        self.enemy_image = self.create_car_image("car1-224x455.png", expected_width=58, fallback_color=(255, 110, 94))
         self.game_loop()
 
 if __name__ == "__main__":
