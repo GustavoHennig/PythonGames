@@ -1,117 +1,150 @@
 # Python Games
 
-Uma coleção de jogos clássicos desenvolvidos em Python usando Pygame.
+Coleção de jogos em Python com interface gráfica usando `pygame`.
 
 ## Jogos Disponíveis
 
-### Race
-Um jogo de corrida 2D onde você deve desviar de outros carros enquanto coleta pontos.
-- Use as setas **Esquerda** e **Direita** para mover o carro
-- Desvie dos carros inimigos
-- Quanto mais tempo jogar, maior a pontuação
-- Salva os melhores high scores
+### Race (Highway Rush)
+Jogo de corrida 2D com progressão de dificuldade e ranking local.
+- Desvie dos carros inimigos para pontuar.
+- A velocidade e o ritmo de spawn aumentam com o nível.
+- Após colisão, você pode salvar seu nome no ranking.
+- Ranking persistido em `highscores.txt`.
 
-### Tetravex
-Um quebra-cabeça de lógica onde você deve organizar peças em uma grade 3x3.
-- Os números nas bordas das peças devem corresponder
-- Arraste e solte as peças com o mouse
-- Ganhe quando todas as peças estiverem nas posições corretas
+### Tetravex Pro
+Quebra-cabeça de encaixe numérico com múltiplas dificuldades.
+- Dificuldades: Fácil (3x3), Médio (4x4), Difícil (5x5).
+- Arraste peças com o mouse para montar o tabuleiro.
+- Mostra tempo, movimentos e progresso de conexões corretas.
+- Ranking por dificuldade em `tetravex_ranking.json`.
+
+### Snake: Caçada de Insetos
+Versão moderna de Snake com HUD, partículas e recorde local.
+- Movimento por setas ou WASD.
+- Pausa, reinício rápido e tela de game over.
+- Recorde persistido em `snake_highscore.txt`.
+
+### Campo Minado
+Implementação clássica de Minesweeper.
+- Grade 16x16 com 40 minas.
+- Primeiro clique protegido (sem mina na área inicial).
+- Contador de minas restantes e cronômetro.
+
+## Screenshots
+
+### Race (Highway Rush)
+![Race](screenshots/race.png)
+
+### Tetravex Pro
+![Tetravex](screenshots/tetravex.png)
+
+### Snake: Caçada de Insetos
+![Snake](screenshots/snake.png)
+
+### Campo Minado
+![Campo Minado](screenshots/minesweeper.png)
+
+## Requisitos
+
+- Python 3.8+
+- pip
+
+Dependências (em `requirements.txt`):
+- `pygame>=2.5.0`
+- `pygame_gui>=0.6.0`
 
 ## Instalação
 
-### Pré-requisitos
-- Python 3.8 ou superior
-- pip (gerenciador de pacotes Python)
-
-### Configuração do Ambiente Virtual
-
-#### Windows (Git Bash / MSYS)
-```bash
-# Criar ambiente virtual
-python -m venv venv
-
-# Ativar ambiente virtual
-source venv/Scripts/activate
-
-# Instalar dependências
-pip install -r requirements.txt
-```
-
-#### Windows (PowerShell / CMD)
+### Windows (PowerShell / CMD)
 ```powershell
-# Criar ambiente virtual
 python -m venv venv
-
-# Ativar ambiente virtual
 .\venv\Scripts\activate
-
-# Instalar dependências
 pip install -r requirements.txt
 ```
 
-#### Linux / macOS
+### Windows (Git Bash / MSYS)
 ```bash
-# Criar ambiente virtual
-python3 -m venv venv
-
-# Ativar ambiente virtual
-source venv/bin/activate
-
-# Instalar dependências
+python -m venv venv
+source venv/Scripts/activate
 pip install -r requirements.txt
 ```
 
-## Como Jogar
+### Linux / macOS
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
 
-Após ativar o ambiente virtual, execute:
+## Como Executar
+
+Com o ambiente virtual ativo:
 
 ```bash
 python main.py
 ```
 
-Use as setas **Cima** e **Baixo** para selecionar um jogo e pressione **Enter** para começar.
+No menu principal, use **↑ / ↓** para escolher o jogo e **Enter** para iniciar.
 
 ## Controles
 
 ### Menu Principal
-- **↑ / ↓**: Navegar entre os jogos
-- **Enter**: Selecionar jogo
-- **ESC**: Sair
+- **↑ / ↓**: navegar entre os jogos
+- **Enter**: iniciar jogo selecionado
+- **Esc**: sair
 
 ### Race
-- **← / →**: Mover o carro
-- **ESC**: Sair do jogo
+- **← / →**: mover carro
+- **P**: pausar/retomar
+- **Esc**: voltar ao menu
+- **Tela de game over**: digitar nome, **Enter** confirma
 
-### Tetravex
-- **Mouse**: Arrastar e soltar peças
-- **X**: Fechar janela
+### Tetravex Pro
+- **Mouse (arrastar e soltar)**: mover peças
+- **1 / 2 / 3**: escolher dificuldade no menu
+- **R**: reiniciar partida
+- **N**: voltar ao menu de dificuldade
+- **Esc**: sair
+
+### Snake
+- **Enter / Espaço**: iniciar (na tela inicial)
+- **Setas ou WASD**: mover
+- **P**: pausar/retomar
+- **R**: reiniciar
+- **Esc**: voltar ao menu
+
+### Campo Minado
+- **Clique esquerdo**: revelar célula
+- **Clique direito**: marcar/desmarcar bandeira
+- **R**: reiniciar partida
+- **Esc**: voltar ao menu
 
 ## Estrutura do Projeto
 
-```
+```text
 PythonGames/
-├── main.py          # Menu principal e seletor de jogos
-├── race.py          # Jogo de corrida
-├── tetravex.py      # Jogo Tetravex
-├── requirements.txt # Dependências do projeto
-├── README.md        # Este arquivo
-└── .gitignore       # Arquivos ignorados pelo git
+├── main.py            # Launcher/menu principal
+├── race.py            # Jogo de corrida
+├── tetravex.py        # Jogo Tetravex
+├── snake.py           # Jogo Snake
+├── campo_minado.py    # Jogo Campo Minado
+├── requirements.txt   # Dependências
+└── README.md
 ```
+
+Arquivos de dados gerados durante execução:
+- `highscores.txt`
+- `tetravex_ranking.json`
+- `snake_highscore.txt`
 
 ## Desenvolvimento
 
-Este projeto usa Pygame para renderização gráfica e tratamento de eventos.
+Para adicionar um novo jogo ao launcher:
 
-Para adicionar um novo jogo:
-
-1. Crie uma classe para o jogo em um arquivo separado
-2. Implemente o método `main()` que inicia o jogo
-3. Adicione o jogo à lista em `main.py`
+1. Crie uma classe de jogo em um arquivo separado.
+2. Implemente o método `main()` na classe.
+3. Adicione o jogo na lista `games` em `main.py`.
 
 ## Licença
 
-Este projeto é open source e está disponível para uso educacional.
-
-## Créditos
-
-Desenvolvido como projeto de aprendizado em Python e desenvolvimento de jogos.
+Projeto open source para uso educacional.
