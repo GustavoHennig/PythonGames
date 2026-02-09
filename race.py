@@ -70,9 +70,12 @@ class RaceGame:
         self.max_health = 100
         self.health = float(self.max_health)
         self.collision_damage_interval_ms = 100
-        self.collision_damage_per_tick = 5
+        self.collision_damage_base_per_tick = 5.0
+        self.collision_damage_min_multiplier = 0.9
+        self.collision_damage_max_multiplier = 2.8
         self.collision_damage_accumulator_ms = 0.0
         self.contact_with_enemy_this_frame = False
+        self.contact_speed_factor_this_frame = 0.0
 
         self.health_pickup_spawn_interval = 4200
         self.health_pickup_spawn_chance = 0.26
@@ -166,6 +169,7 @@ class RaceGame:
         self.health = float(self.max_health)
         self.collision_damage_accumulator_ms = 0.0
         self.contact_with_enemy_this_frame = False
+        self.contact_speed_factor_this_frame = 0.0
         self.enemy_list = []
         self.health_pickups = []
 
@@ -414,14 +418,18 @@ class RaceGame:
         # Resolve por eixo para manter contato na borda sem sobrepor sprites.
         self.player_rect.x = int(target_x)
         self.player_rect.y = old_y
-        if self.is_touching_any_enemy():
+        touch_factor_x = self.get_touching_enemy_speed_factor()
+        if touch_factor_x > 0.0:
             self.player_rect.x = old_x
             self.contact_with_enemy_this_frame = True
+            self.contact_speed_factor_this_frame = max(self.contact_speed_factor_this_frame, touch_factor_x)
 
         self.player_rect.y = int(target_y)
-        if self.is_touching_any_enemy():
+        touch_factor_y = self.get_touching_enemy_speed_factor()
+        if touch_factor_y > 0.0:
             self.player_rect.y = old_y
             self.contact_with_enemy_this_frame = True
+            self.contact_speed_factor_this_frame = max(self.contact_speed_factor_this_frame, touch_factor_y)
 
         self.player_pos_x = float(self.player_rect.x)
         self.player_pos_y = float(self.player_rect.y)
@@ -438,17 +446,22 @@ class RaceGame:
         )
         return self.player_mask.overlap(self.enemy_mask, offset) is not None
 
-    def is_touching_any_enemy(self):
+    def get_touching_enemy_speed_factor(self):
+        max_speed_factor = 0.0
         for enemy in self.enemy_list:
             if self.has_precise_collision(enemy["rect"]):
-                return True
-        return False
+                max_speed_factor = max(max_speed_factor, float(enemy.get("speed_factor", 1.0)))
+        return max_speed_factor
 
     def resolve_enemy_border_contact(self, enemy):
         if not self.player_rect.colliderect(enemy["rect"]):
             return
 
         self.contact_with_enemy_this_frame = True
+        self.contact_speed_factor_this_frame = max(
+            self.contact_speed_factor_this_frame,
+            float(enemy.get("speed_factor", 1.0)),
+        )
         overlap = self.player_rect.clip(enemy["rect"])
         if overlap.width <= 0 or overlap.height <= 0:
             return
@@ -481,20 +494,29 @@ class RaceGame:
         )
         return self.player_mask.overlap(self.health_pickup_mask, offset) is not None
 
-    def apply_collision_damage(self, touching_enemy, delta_time):
+    def apply_collision_damage(self, touching_enemy, contact_speed_factor, delta_time):
         if not touching_enemy:
             self.collision_damage_accumulator_ms = 0.0
             return False
 
+        effective_speed_factor = max(0.75, contact_speed_factor)
+        relative_speed = (self.enemy_speed * effective_speed_factor) / self.base_enemy_speed
+        speed_multiplier = max(
+            self.collision_damage_min_multiplier,
+            min(self.collision_damage_max_multiplier, relative_speed),
+        )
+        damage_per_tick = self.collision_damage_base_per_tick * speed_multiplier
+
         self.collision_damage_accumulator_ms += delta_time * 1000.0
         while self.collision_damage_accumulator_ms >= self.collision_damage_interval_ms:
             self.collision_damage_accumulator_ms -= self.collision_damage_interval_ms
-            self.health = max(0.0, self.health - self.collision_damage_per_tick)
+            self.health = max(0.0, self.health - damage_per_tick)
 
         return self.health <= 0
 
     def update_enemies(self, delta_time):
         touching_enemy = self.contact_with_enemy_this_frame
+        contact_speed_factor = self.contact_speed_factor_this_frame
 
         for enemy in self.enemy_list[:]:
             enemy["y"] += self.enemy_speed * enemy["speed_factor"] * delta_time
@@ -507,9 +529,11 @@ class RaceGame:
 
             if self.has_precise_collision(enemy["rect"]):
                 touching_enemy = True
+                contact_speed_factor = max(contact_speed_factor, float(enemy.get("speed_factor", 1.0)))
                 self.resolve_enemy_border_contact(enemy)
-        is_dead = self.apply_collision_damage(touching_enemy, delta_time)
+        is_dead = self.apply_collision_damage(touching_enemy, contact_speed_factor, delta_time)
         self.contact_with_enemy_this_frame = False
+        self.contact_speed_factor_this_frame = 0.0
         return is_dead
 
     def update_health_pickups(self, delta_time):
