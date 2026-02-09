@@ -2,15 +2,10 @@ import pygame
 import sys
 from tetravex import TetravexGame
 from race import RaceGame
-from snake import SnakeGame, SnakeGameV2
-
-# Initialize Pygame
-pygame.init()
+from snake import SnakeGame
 
 # Define screen size and colors
 screen_width, screen_height = 800, 600
-screen = pygame.display.set_mode((screen_width, screen_height))
-pygame.display.set_caption("Game Selector")
 
 # Colors
 WHITE = (255, 255, 255)
@@ -18,21 +13,29 @@ BLACK = (0, 0, 0)
 HIGHLIGHT_COLOR = (100, 100, 255)
 
 # Define font
-font = pygame.font.SysFont(None, 55)
+font = None
 
 # Define games list
-# Define games list and corresponding module names
 games = [
     {"name": "Race", "module": RaceGame},
     {"name": "Tetravex", "module": TetravexGame},
-    {"name": "Snake", "module": SnakeGame},
-    {"name": "Snake V2", "module": SnakeGameV2}
+    {"name": "Snake", "module": SnakeGame}
 ]
 
-# Function to display game menu
+
+def init_display():
+    """Initialize or reinitialize the display with correct dimensions."""
+    global font, screen
+    pygame.display.quit()
+    pygame.display.init()
+    screen = pygame.display.set_mode((screen_width, screen_height))
+    pygame.display.set_caption("Game Selector")
+    if font is None:
+        font = pygame.font.SysFont(None, 55)
 
 
-def draw_menu(selected_index):
+def draw_menu(screen, selected_index):
+    """Draw the game menu to the given screen."""
     screen.fill(WHITE)
 
     for index, game in enumerate(games):
@@ -44,14 +47,17 @@ def draw_menu(selected_index):
         screen.blit(text, (screen_width // 2 -
                     text.get_width() // 2, 200 + index * 70))
 
-# Main function
-
 
 def main():
+    # Initialize Pygame once
+    pygame.init()
+    init_display()
+
     selected_index = 0
     clock = pygame.time.Clock()
 
-    while True:
+    running = True
+    while running:
         # Event handling
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -69,11 +75,15 @@ def main():
 
                     print(f"Starting {games[selected_index]}...")
 
+                    # Launch the game
                     game = selected_game["module"]()
                     game.main()
 
+                    # Reinitialize display after game exits
+                    init_display()
+
         # Draw menu
-        draw_menu(selected_index)
+        draw_menu(screen, selected_index)
 
         # Update display
         pygame.display.update()

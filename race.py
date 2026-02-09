@@ -78,10 +78,10 @@ class RaceGame:
         while active:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
-                    active = False
-                    pygame.quit()
-                    sys.exit()
+                    return
                 if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        return
                     if event.key == pygame.K_RETURN:
                         active = False
                         return name
@@ -135,17 +135,13 @@ class RaceGame:
         while waiting:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
-                    waiting = False
-                    pygame.quit()
-                    sys.exit()
+                    return
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_RETURN:
                         waiting = False
                         self.game_loop()
                     elif event.key == pygame.K_ESCAPE:
-                        waiting = False
-                        pygame.quit()
-                        sys.exit()
+                        return
 
     def draw_players_car(self):
         self.screen.blit(self.player_image, (self.player_x, self.player_y))
@@ -162,9 +158,10 @@ class RaceGame:
             self.screen.fill(self.GRAY)
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
-                    running = False
-                    pygame.quit()
-                    sys.exit()
+                    return
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        return
                 if event.type == create_enemy_event:
                     self.create_enemy()
             keys = pygame.key.get_pressed()

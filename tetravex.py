@@ -124,7 +124,10 @@ class TetravexGame:
             # Event handling
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
-                    running = False
+                    return
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        return
                 elif event.type == pygame.MOUSEBUTTONDOWN:
                     if event.button == 1:  # Left click
                         for tile in tiles:
@@ -172,7 +175,6 @@ class TetravexGame:
                 )
             pygame.display.flip()
             clock.tick(60)
-        pygame.quit()
 
 if __name__ == "__main__":
     game = TetravexGame()
