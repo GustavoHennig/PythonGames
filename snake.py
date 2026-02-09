@@ -39,6 +39,7 @@ class SnakeGame:
         self.base_speed = 8.0
         self.speed_step = 0.8
         self.max_speed = 20.0
+        self.max_buffered_turns = 8
 
         self.running = True
         self.state = "start"
@@ -129,8 +130,7 @@ class SnakeGame:
 
         self.snake = [(mid_x - 2, mid_y), (mid_x - 1, mid_y), (mid_x, mid_y)]
         self.direction = (1, 0)
-        self.next_direction = self.direction
-        self.turn_locked = False
+        self.pending_turns = []
 
         self.insect_pos = self._spawn_insect()
         self.score = 0
@@ -150,19 +150,19 @@ class SnakeGame:
         return min(self.max_speed, self.base_speed + (self.score // 4) * self.speed_step)
 
     def _queue_direction(self, new_direction):
-        if self.turn_locked:
-            return
-
-        curr_x, curr_y = self.direction
+        reference_direction = self.pending_turns[-1] if self.pending_turns else self.direction
+        curr_x, curr_y = reference_direction
         next_x, next_y = new_direction
-        if curr_x == -next_x and curr_y == -next_y:
+        if len(self.snake) > 1 and curr_x == -next_x and curr_y == -next_y:
             return
 
-        if self.next_direction == new_direction:
+        if reference_direction == new_direction:
             return
 
-        self.next_direction = new_direction
-        self.turn_locked = True
+        if len(self.pending_turns) >= self.max_buffered_turns:
+            return
+
+        self.pending_turns.append(new_direction)
 
     def _set_game_over(self, reason):
         self.state = "game_over"
@@ -223,8 +223,9 @@ class SnakeGame:
         self.particles = alive
 
     def _step_snake(self):
-        self.direction = self.next_direction
-        self.turn_locked = False
+        if self.pending_turns:
+            self.direction = self.pending_turns.pop(0)
+
         head_x, head_y = self.snake[-1]
         dir_x, dir_y = self.direction
         new_head = (head_x + dir_x, head_y + dir_y)
