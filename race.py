@@ -70,8 +70,9 @@ class RaceGame:
         self.max_health = 100
         self.health = float(self.max_health)
         self.collision_damage_interval_ms = 100
-        self.collision_damage_per_tick = 4
+        self.collision_damage_per_tick = 5
         self.collision_damage_accumulator_ms = 0.0
+        self.contact_with_enemy_this_frame = False
 
         self.health_pickup_spawn_interval = 4200
         self.health_pickup_spawn_chance = 0.26
@@ -164,6 +165,7 @@ class RaceGame:
         self.enemy_spawn_interval = 1000
         self.health = float(self.max_health)
         self.collision_damage_accumulator_ms = 0.0
+        self.contact_with_enemy_this_frame = False
         self.enemy_list = []
         self.health_pickups = []
 
@@ -340,10 +342,10 @@ class RaceGame:
         self.screen.blit(help_surf, (self.SCREEN_WIDTH - help_surf.get_width() - 24, 51))
 
         health_ratio = max(0.0, min(1.0, self.health / self.max_health))
-        bar_x = 132
-        bar_y = 22
+        bar_x = 22
+        bar_y = 78
         bar_w = 128
-        bar_h = 17
+        bar_h = 10
         pygame.draw.rect(self.screen, (31, 42, 60), (bar_x, bar_y, bar_w, bar_h), border_radius=6)
 
         fill_w = int(bar_w * health_ratio)
@@ -355,10 +357,10 @@ class RaceGame:
             else:
                 bar_color = (235, 89, 89)
             pygame.draw.rect(self.screen, bar_color, (bar_x, bar_y, fill_w, bar_h), border_radius=6)
-        pygame.draw.rect(self.screen, (150, 170, 205), (bar_x, bar_y, bar_w, bar_h), width=2, border_radius=6)
+        pygame.draw.rect(self.screen, (150, 170, 205), (bar_x, bar_y, bar_w, bar_h), width=1, border_radius=6)
 
         health_text = self.small_font.render(f"VIDA {int(self.health):03d}", True, self.WHITE)
-        self.screen.blit(health_text, (bar_x + 24, bar_y + bar_h + 4))
+        self.screen.blit(health_text, (bar_x, bar_y - 20))
 
         if paused:
             overlay = pygame.Surface((self.SCREEN_WIDTH, self.SCREEN_HEIGHT), pygame.SRCALPHA)
@@ -395,18 +397,34 @@ class RaceGame:
         else:
             diagonal_factor = 1.0
 
-        self.player_pos_x += direction_x * self.player_speed_x * diagonal_factor * delta_time
-        self.player_pos_y += direction_y * self.player_speed_y * diagonal_factor * delta_time
+        target_x = self.player_pos_x + direction_x * self.player_speed_x * diagonal_factor * delta_time
+        target_y = self.player_pos_y + direction_y * self.player_speed_y * diagonal_factor * delta_time
 
         min_x = self.road_left + self.player_side_padding
         max_x = self.road_right - self.player_rect.width - self.player_side_padding
         min_y = self.player_top_limit
         max_y = self.SCREEN_HEIGHT - self.player_rect.height - self.player_bottom_margin
 
-        self.player_pos_x = max(min_x, min(max_x, self.player_pos_x))
-        self.player_pos_y = max(min_y, min(max_y, self.player_pos_y))
-        self.player_rect.x = int(self.player_pos_x)
-        self.player_rect.y = int(self.player_pos_y)
+        target_x = max(min_x, min(max_x, target_x))
+        target_y = max(min_y, min(max_y, target_y))
+
+        old_x = self.player_rect.x
+        old_y = self.player_rect.y
+
+        # Resolve por eixo para manter contato na borda sem sobrepor sprites.
+        self.player_rect.x = int(target_x)
+        self.player_rect.y = old_y
+        if self.is_touching_any_enemy():
+            self.player_rect.x = old_x
+            self.contact_with_enemy_this_frame = True
+
+        self.player_rect.y = int(target_y)
+        if self.is_touching_any_enemy():
+            self.player_rect.y = old_y
+            self.contact_with_enemy_this_frame = True
+
+        self.player_pos_x = float(self.player_rect.x)
+        self.player_pos_y = float(self.player_rect.y)
 
     def has_precise_collision(self, enemy_rect):
         if not self.player_rect.colliderect(enemy_rect):
@@ -419,6 +437,37 @@ class RaceGame:
             enemy_rect.y - self.player_rect.y,
         )
         return self.player_mask.overlap(self.enemy_mask, offset) is not None
+
+    def is_touching_any_enemy(self):
+        for enemy in self.enemy_list:
+            if self.has_precise_collision(enemy["rect"]):
+                return True
+        return False
+
+    def resolve_enemy_border_contact(self, enemy):
+        if not self.player_rect.colliderect(enemy["rect"]):
+            return
+
+        self.contact_with_enemy_this_frame = True
+        overlap = self.player_rect.clip(enemy["rect"])
+        if overlap.width <= 0 or overlap.height <= 0:
+            return
+
+        if overlap.width < overlap.height:
+            if enemy["rect"].centerx < self.player_rect.centerx:
+                enemy["rect"].x -= overlap.width
+            else:
+                enemy["rect"].x += overlap.width
+            min_x = self.road_left + self.player_side_padding
+            max_x = self.road_right - enemy["rect"].width - self.player_side_padding
+            enemy["rect"].x = max(min_x, min(max_x, enemy["rect"].x))
+        else:
+            if enemy["rect"].centery < self.player_rect.centery:
+                enemy["rect"].y -= overlap.height
+            else:
+                enemy["rect"].y += overlap.height
+
+        enemy["y"] = float(enemy["rect"].y)
 
     def has_health_pickup_collision(self, pickup_rect):
         if not self.player_rect.colliderect(pickup_rect):
@@ -445,7 +494,7 @@ class RaceGame:
         return self.health <= 0
 
     def update_enemies(self, delta_time):
-        touching_enemy = False
+        touching_enemy = self.contact_with_enemy_this_frame
 
         for enemy in self.enemy_list[:]:
             enemy["y"] += self.enemy_speed * enemy["speed_factor"] * delta_time
@@ -458,7 +507,10 @@ class RaceGame:
 
             if self.has_precise_collision(enemy["rect"]):
                 touching_enemy = True
-        return self.apply_collision_damage(touching_enemy, delta_time)
+                self.resolve_enemy_border_contact(enemy)
+        is_dead = self.apply_collision_damage(touching_enemy, delta_time)
+        self.contact_with_enemy_this_frame = False
+        return is_dead
 
     def update_health_pickups(self, delta_time):
         pickup_base_speed = self.enemy_speed * 0.58 + 70
